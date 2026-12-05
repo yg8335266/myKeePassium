@@ -1,0 +1,60 @@
+name: Build KeePassium Pro for iOS 16
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - '1.53.154-pro'
+
+jobs:
+  build:
+    name: Build KeePassium Pro IPA (iOS 15.4+)
+    runs-on: macos-14
+    timeout-minutes: 60
+
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v4
+
+      - name: Create placeholder v1-proofs.sha256
+        run: |
+          mkdir -p KeePassiumLib/KeePassiumLib/resources/licensing
+          touch KeePassiumLib/KeePassiumLib/resources/licensing/v1-proofs.sha256
+
+      - name: Show Xcode version and schemes
+        run: |
+          xcodebuild -version
+          xcodebuild -workspace KeePassium.xcworkspace -list
+
+      - name: Resolve Swift Packages
+        run: |
+          xcodebuild -resolvePackageDependencies \
+            -workspace KeePassium.xcworkspace \
+            -scheme "KeePassium Pro"
+
+      - name: Archive KeePassium Pro
+        run: |
+          xcodebuild archive \
+            -workspace KeePassium.xcworkspace \
+            -scheme "KeePassium Pro" \
+            -configuration Release \
+            -destination "generic/platform=iOS" \
+            -archivePath ./build/KeePassium.xcarchive \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO
+
+      - name: Create IPA
+        run: |
+          mkdir -p ./build/Payload
+          cp -R ./build/KeePassium.xcarchive/Products/Applications/*.app ./build/Payload/
+          cd ./build
+          zip -r KeePassium-Pro-1.53.154-iOS16.ipa Payload
+          ls -lh KeePassium-Pro-1.53.154-iOS16.ipa
+
+      - name: Upload IPA Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: KeePassium-Pro-1.53.154-iOS16
+          path: ./build/KeePassium-Pro-1.53.154-iOS16.ipa
+          retention-days: 14
