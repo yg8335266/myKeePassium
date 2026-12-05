@@ -9,7 +9,7 @@ on:
 jobs:
   build:
     name: Build KeePassium Pro IPA (iOS 15.4+)
-    runs-on: macos-14
+    runs-on: macos-latest
     timeout-minutes: 60
 
     steps:
