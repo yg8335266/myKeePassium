@@ -44,10 +44,51 @@ jobs:
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGNING_ALLOWED=NO
 
-      - name: Create IPA
+      - name: Sign with TrollStore entitlements and Create IPA
         run: |
           mkdir -p ./build/Payload
           cp -R ./build/KeePassium.xcarchive/Products/Applications/*.app ./build/Payload/
+          cat > ./build/trollstore-entitlements.plist << 'EOF'
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>com.apple.security.app-sandbox</key>
+            <true/>
+            <key>com.apple.security.application-groups</key>
+            <array>
+              <string>group.com.keepassium</string>
+            </array>
+            <key>keychain-access-groups</key>
+            <array>
+              <string>com.keepassium.SharedItems</string>
+            </array>
+            <key>com.apple.developer.authentication-services.autofill-credential-provider</key>
+            <true/>
+            <key>com.apple.developer.default-data-protection</key>
+            <string>NSFileProtectionComplete</string>
+            <key>com.apple.developer.nfc.readersession.formats</key>
+            <array>
+              <string>TAG</string>
+            </array>
+            <key>com.apple.security.device.camera</key>
+            <true/>
+            <key>com.apple.security.network.client</key>
+            <true/>
+            <key>com.apple.security.personal-information.photos-library</key>
+            <true/>
+            <key>com.apple.security.files.user-selected.read-write</key>
+            <true/>
+          </dict>
+          </plist>
+          EOF
+          for appex in ./build/Payload/*.app/PlugIns/*.appex; do
+            codesign -f -s - --entitlements ./build/trollstore-entitlements.plist "$appex"
+          done
+          for app in ./build/Payload/*.app; do
+            codesign -f -s - --entitlements ./build/trollstore-entitlements.plist "$app"
+            codesign -d --entitlements :- "$app"
+          done
           cd ./build
           zip -r KeePassium-Pro-1.53.154-iOS16.ipa Payload
           ls -lh KeePassium-Pro-1.53.154-iOS16.ipa
